@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Todo</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink:        #1C1B19;
+  --ink-60:     rgba(28,27,25,0.6);
+  --ink-30:     rgba(28,27,25,0.3);
+  --ink-10:     rgba(28,27,25,0.1);
+  --ink-06:     rgba(28,27,25,0.06);
+  --paper:      #F7F5F0;
+  --paper-warm: #EDE9E1;
+  --gold:       #B8935A;
+  --gold-light: rgba(184,147,90,0.15);
+  --gold-mid:   rgba(184,147,90,0.35);
+  --done-line:  rgba(28,27,25,0.35);
+  --radius:     10px;
+  --radius-lg:  16px;
+  --panel-bg:   rgba(247,245,240,0.82);
+  --shadow:     0 2px 12px rgba(28,27,25,0.10), 0 1px 3px rgba(28,27,25,0.07);
+  --shadow-lg:  0 8px 40px rgba(28,27,25,0.18);
+}
+
+body {
+  font-family: 'DM Sans', -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Background ── */
+#bg-layer {
+  position: fixed; inset: 0; z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: opacity .5s;
+}
+#bg-overlay {
+  position: fixed; inset: 0; z-index: 1;
+  background: linear-gradient(160deg, rgba(247,245,240,0.88) 0%, rgba(237,233,225,0.80) 100%);
+  backdrop-filter: blur(0px);
+  transition: backdrop-filter .4s;
+}
+body.has-bg #bg-overlay { backdrop-filter: blur(2px); }
+
+/* ── Layout ── */
+.shell {
+  position: relative; z-index: 2;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 5rem;
+}
+
+/* ── Header ── */
+.top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+  gap: 12px;
+}
+
+.dateline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dateline-day {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: clamp(28px, 5vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  color: var(--ink);
+}
+
+.dateline-meta {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--ink-60);
+  letter-spacing: 0.3px;
+}
+
+.top-actions { display: flex; gap: 8px; align-items: center; padding-top: 4px; }
+
+.icon-btn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--ink-10);
+  background: var(--panel-bg);
+  color: var(--ink-60);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  transition: all .18s;
+  backdrop-filter: blur(8px);
+}
+.icon-btn:hover { background: var(--paper-warm); color: var(--ink); border-color: var(--ink-30); }
+
+/* ── View tabs ── */
+.view-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 1.75rem;
+  background: var(--panel-bg);
+  border: 1px solid var(--ink-10);
+  border-radius: var(--radius-lg);
+  padding: 4px;
+  backdrop-filter: blur(8px);
+}
+
+.view-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: calc(var(--radius-lg) - 3px);
+  background: transparent;
+  color: var(--ink-60);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: all .18s;
+  white-space: nowrap;
+}
+.view-tab:hover { color: var(--ink); }
+.view-tab.active {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgba(28,27,25,0.10);
+}
+
+/* ── Section label ── */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  margin-top: 1.75rem;
+}
+.section-head:first-of-type { margin-top: 0; }
+
+.section-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-60);
+}
+
+.section-count {
+  font-size: 11px;
+  color: var(--ink-30);
+  font-weight: 400;
+}
+
+/* ── Todo card ── */
+.todo-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 0.5rem; }
+
+.todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--ink-10);
+  border-radius: var(--radius);
+  backdrop-filter: blur(8px);
+  transition: all .18s;
+  cursor: default;
+}
+.todo-item:hover { border-color: var(--ink-30); box-shadow: var(--shadow); }
+.todo-item.done { opacity: 0.5; }
+
+.todo-check-wrap { padding-top: 1px; flex-shrink: 0; }
+
+.todo-check {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-30);
+  background: transparent;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .18s;
+  flex-shrink: 0;
+  color: transparent;
+  font-size: 10px;
+}
+.todo-check:hover { border-color: var(--gold); }
+.todo-item.done .todo-check {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #fff;
+}
+
+.todo-body { flex: 1; min-width: 0; }
+
+.todo-text {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: break-word;
+}
+.todo-item.done .todo-text {
+  text-decoration: line-through;
+  text-decoration-color: var(--done-line);
+  color: var(--ink-60);
+}
+
+.todo-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.todo-tag {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--gold-light);
+  color: var(--gold);
+  border: 1px solid var(--gold-mid);
+}
+
+.repeat-badge {
+  font-size: 10px;
+  color: var(--ink-30);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.todo-date-label {
+  font-size: 10px;
+  color: var(--ink-30);
+}
+
+.todo-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity .15s;
+  flex-shrink: 0;
+}
+.todo-item:hover .todo-actions { opacity: 1; }
+
+.act-btn {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-30);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  transition: all .15s;
+}
+.act-btn:hover { background: var(--paper-warm); color: var(--ink); border-color: var(--ink-10); }
+
+/* ── Add button ── */
+.add-fab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--ink-10);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-30);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all .18s;
+  margin-top: 4px;
+}
+.add-fab:hover { border-color: var(--gold-mid); color: var(--gold); background: var(--gold-light); }
+
+/* ── Modal ── */
+.modal-backdrop {
+  display: none;
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(28,27,25,0.35);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.modal-backdrop.open { display: flex; }
+
+.modal {
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 480px;
+  padding: 1.75rem;
+  animation: slideUp .22s ease;
+}
+@keyframes slideUp { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform: none; } }
+
+.modal-title {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 20px;
+  margin-bottom: 1.25rem;
+  color: var(--ink);
+}
+
+.field { margin-bottom: 14px; }
+
+.field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-60);
+  margin-bottom: 6px;
+}
+
+.field input[type="text"],
+.field input[type="date"],
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--ink-10);
+  border-radius: var(--radius);
+  background: var(--paper-warm);
+  color: var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  outline: none;
+  transition: border-color .15s;
+  -webkit-appearance: none;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: var(--gold);
+  background: #fff;
+}
+.field textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+.field select { cursor: pointer; }
+
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.5rem; }
+
+.btn {
+  padding: 9px 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--ink-10);
+  background: var(--paper-warm);
+  color: var(--ink-60);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+}
+.btn:hover { background: var(--paper); color: var(--ink); }
+.btn.primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.btn.primary:hover { background: #333; }
+
+/* ── Background panel ── */
+.bg-panel {
+  display: none;
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(28,27,25,0.4);
+  backdrop-filter: blur(6px);
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem;
+}
+.bg-panel.open { display: flex; }
+
+.bg-sheet {
+  background: var(--paper);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  width: 100%;
+  max-width: 480px;
+  padding: 1.5rem;
+  animation: slideUp .22s ease;
+}
+.bg-sheet h3 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 18px;
+  margin-bottom: 1rem;
+}
+.bg-desc { font-size: 13px; color: var(--ink-60); margin-bottom: 1.25rem; line-height: 1.6; }
+
+.bg-options { display: flex; gap: 10px; flex-direction: column; }
+
+.bg-opt-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--ink-10);
+  border-radius: var(--radius);
+  background: var(--paper-warm);
+  color: var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all .15s;
+}
+.bg-opt-btn:hover { border-color: var(--gold-mid); background: var(--gold-light); color: var(--gold); }
+.bg-opt-btn.danger { color: #c0392b; }
+.bg-opt-btn.danger:hover { background: #fdf0ee; border-color: #e9b4af; color: #c0392b; }
+
+/* ── Empty ── */
+.empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--ink-30);
+  font-size: 13px;
+  line-height: 2;
+}
+
+/* ── Week/Month headings ── */
+.period-block { margin-bottom: 2rem; }
+.period-title {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 16px;
+  font-style: italic;
+  color: var(--ink-60);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ink-10);
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  background: var(--ink); color: var(--paper);
+  padding: 10px 20px; border-radius: var(--radius-lg);
+  font-size: 13px; transition: transform .25s ease;
+  pointer-events: none; white-space: nowrap; z-index: 999;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--ink-10); border-radius: 3px; }
+
+@media (max-width: 540px) {
+  .shell { padding: 1.5rem 1rem 5rem; }
+  .modal { padding: 1.25rem; }
+}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+<div id="bg-overlay"></div>
+
+<div class="shell">
+
+  <!-- Header -->
+  <div class="top-bar">
+    <div class="dateline">
+      <div class="dateline-day" id="date-day">今日</div>
+      <div class="dateline-meta" id="date-meta"></div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" onclick="openBgPanel()" title="背景画像を変更">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
+          <polyline points="21 15 16 10 5 21"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- View tabs -->
+  <div class="view-tabs">
+    <button class="view-tab active" data-view="today" onclick="setView('today')">今日</button>
+    <button class="view-tab" data-view="week"  onclick="setView('week')">今週</button>
+    <button class="view-tab" data-view="month" onclick="setView('month')">今月</button>
+    <button class="view-tab" data-view="all"   onclick="setView('all')">すべて</button>
+  </div>
+
+  <!-- Main content -->
+  <div id="main-content"></div>
+
+</div>
+
+<!-- Add / Edit Modal -->
+<div class="modal-backdrop" id="todo-modal" onclick="closeModalOnBg(event)">
+  <div class="modal">
+    <h2 class="modal-title" id="modal-title">新しいTodo</h2>
+
+    <div class="field">
+      <label for="f-text">タスク</label>
+      <textarea id="f-text" placeholder="何をしますか？" rows="2"></textarea>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="f-date">日付</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="field">
+        <label for="f-tag">カテゴリ</label>
+        <input type="text" id="f-tag" placeholder="例: 仕事、学習…" list="tag-list">
+        <datalist id="tag-list"></datalist>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="f-repeat">繰り返し</label>
+      <select id="f-repeat">
+        <option value="none">なし</option>
+        <option value="daily">毎日</option>
+        <option value="weekday">平日のみ（月〜金）</option>
+        <option value="weekly">毎週同じ曜日</option>
+        <option value="monthly">毎月同じ日</option>
+      </select>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">キャンセル</button>
+      <button class="btn primary" onclick="saveModal()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Background panel -->
+<div class="bg-panel" id="bg-panel" onclick="closeBgOnBg(event)">
+  <div class="bg-sheet">
+    <h3>背景画像</h3>
+    <p class="bg-desc">
+      写真ファイルを選んで背景に設定できます。<br>
+      iCloudフォトライブラリから「ファイル」アプリ経由で選択するか、<br>
+      Macならそのままファイルを選んでください。
+    </p>
+    <div class="bg-options">
+      <button class="bg-opt-btn" onclick="chooseBg()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        写真を選ぶ
+      </button>
+      <button class="bg-opt-btn danger" onclick="clearBg()" id="clear-bg-btn" style="display:none">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+          <path d="M10 11v6"/><path d="M14 11v6"/>
+        </svg>
+        背景を削除
+      </button>
+      <button class="bg-opt-btn" onclick="closeBgPanel()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+        閉じる
+      </button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="bg-file-input" accept="image/*" style="display:none" onchange="applyBgFile(event)">
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TODOS_KEY = 'todo_app_todos_v1';
+const BG_KEY    = 'todo_app_bg_v1';
+
+let todos   = [];
+let bgData  = null;
+let view    = 'today';
+let editId  = null;
+
+// ── Date helpers ──
+const dateStr = d => d.toISOString().slice(0,10);
+const today   = () => dateStr(new Date());
+
+function weekRange() {
+  const d = new Date();
+  const day = d.getDay(); // 0=Sun
+  const mon = new Date(d); mon.setDate(d.getDate() - (day===0?6:day-1));
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  return [dateStr(mon), dateStr(sun)];
+}
+
+function monthRange() {
+  const d = new Date();
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const last  = new Date(d.getFullYear(), d.getMonth()+1, 0);
+  return [dateStr(first), dateStr(last)];
+}
+
+function inRange(todo, from, to) {
+  // Repeating todos appear in all views
+  if (todo.repeat !== 'none') return isRepeatActiveOn(todo, from, to);
+  return todo.date >= from && todo.date <= to;
+}
+
+function isRepeatActiveOn(todo, from, to) {
+  // Does this repeating todo fire at least once between from–to?
+  const start = todo.date; // original date
+  if (start > to) return false;
+  const d0 = new Date(from + 'T00:00:00');
+  const d1 = new Date(to   + 'T00:00:00');
+  const ds = new Date(start + 'T00:00:00');
+  for (let d = new Date(Math.max(d0,ds)); d <= d1; d.setDate(d.getDate()+1)) {
+    if (repeatFiringOn(todo, d)) return true;
+  }
+  return false;
+}
+
+function repeatFiringOn(todo, d) {
+  const origin = new Date(todo.date + 'T00:00:00');
+  if (d < origin) return false;
+  const dow = d.getDay();
+  switch(todo.repeat) {
+    case 'daily':   return true;
+    case 'weekday': return dow>=1 && dow<=5;
+    case 'weekly':  return dow === origin.getDay();
+    case 'monthly': return d.getDate() === origin.getDate();
+  }
+  return false;
+}
+
+function repeatLabel(r) {
+  return {none:'',daily:'毎日',weekday:'平日',weekly:'毎週',monthly:'毎月'}[r]||'';
+}
+
+function fmtDate(str) {
+  if (!str) return '';
+  const d = new Date(str+'T00:00:00');
+  return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`;
+}
+
+// ── Storage ──
+function load() {
+  try { todos  = JSON.parse(localStorage.getItem(TODOS_KEY)||'[]'); } catch(e){ todos=[]; }
+  try { bgData = localStorage.getItem(BG_KEY) || null; } catch(e){ bgData=null; }
+  applyBg();
+  setDateline();
+  renderView();
+  renderTagDatalist();
+}
+
+function save() {
+  localStorage.setItem(TODOS_KEY, JSON.stringify(todos));
+}
+
+function nextId() { return todos.length ? Math.max(...todos.map(t=>t.id))+1 : 1; }
+
+// ── Dateline ──
+function setDateline() {
+  const d = new Date();
+  const days = ['日','月','火','水','木','金','土'];
+  document.getElementById('date-day').textContent =
+    `${d.getMonth()+1}月${d.getDate()}日（${days[d.getDay()]}）`;
+  document.getElementById('date-meta').textContent =
+    `${d.getFullYear()}年  ·  今日のタスクをこなそう`;
+}
+
+// ── View ──
+function setView(v) {
+  view = v;
+  document.querySelectorAll('.view-tab').forEach(t=>{
+    t.classList.toggle('active', t.dataset.view===v);
+  });
+  renderView();
+}
+
+function renderView() {
+  const el = document.getElementById('main-content');
+  if (view==='today')  el.innerHTML = renderToday();
+  if (view==='week')   el.innerHTML = renderWeek();
+  if (view==='month')  el.innerHTML = renderMonth();
+  if (view==='all')    el.innerHTML = renderAll();
+}
+
+// ── Today ──
+function renderToday() {
+  const t = today();
+  const active = todos.filter(x=>!x.done && (x.date===t || (x.repeat!=='none' && repeatFiringOn(x, new Date()))));
+  const done   = todos.filter(x=> x.done && (x.date===t || (x.repeat!=='none' && repeatFiringOn(x, new Date()))));
+  let html = '';
+  html += sectionHead('残りのタスク', active.length);
+  html += `<div class="todo-list">${active.map(renderCard).join('') || emptyMsg('タスクがありません')}</div>`;
+  html += addFab(t);
+  if (done.length) {
+    html += sectionHead('完了', done.length);
+    html += `<div class="todo-list">${done.map(renderCard).join('')}</div>`;
+  }
+  return html;
+}
+
+// ── Week ──
+function renderWeek() {
+  const [from, to] = weekRange();
+  const days = [];
+  const d = new Date(from+'T00:00:00');
+  while(dateStr(d)<=to){ days.push(dateStr(d)); d.setDate(d.getDate()+1); }
+  const dayNames = ['日','月','火','水','木','金','土'];
+  let html = '';
+  days.forEach(ds=>{
+    const dt = new Date(ds+'T00:00:00');
+    const items = todos.filter(x=> x.date===ds || (x.repeat!=='none' && repeatFiringOn(x,dt)));
+    const label = `${dt.getMonth()+1}/${dt.getDate()}（${dayNames[dt.getDay()]}）${ds===today()?'  — 今日':''}`;
+    html += `<div class="period-block">
+      <div class="period-title">${label}</div>
+      <div class="todo-list">${items.map(renderCard).join('') || emptyMsg('予定なし')}</div>
+      ${addFab(ds)}
+    </div>`;
+  });
+  return html || emptyMsg('タスクがありません');
+}
+
+// ── Month ──
+function renderMonth() {
+  const [from, to] = monthRange();
+  const d = new Date();
+  const weeks = {};
+  const cur = new Date(from+'T00:00:00');
+  while(dateStr(cur)<=to){
+    const ds = dateStr(cur);
+    const dt = new Date(ds+'T00:00:00');
+    const weekNum = Math.ceil(dt.getDate()/7);
+    if(!weeks[weekNum]) weeks[weekNum]=[];
+    const items = todos.filter(x=> x.date===ds || (x.repeat!=='none' && repeatFiringOn(x,dt)));
+    items.forEach(i=>{ if(!weeks[weekNum].find(x=>x.id===i.id)) weeks[weekNum].push(i); });
+    cur.setDate(cur.getDate()+1);
+  }
+  let html = '';
+  Object.entries(weeks).forEach(([wn, items])=>{
+    const startDay = (parseInt(wn)-1)*7+1;
+    const endDay   = Math.min(parseInt(wn)*7, new Date(d.getFullYear(), d.getMonth()+1, 0).getDate());
+    html += `<div class="period-block">
+      <div class="period-title">${d.getMonth()+1}月 第${wn}週（${startDay}日〜${endDay}日）</div>
+      <div class="todo-list">${items.length ? items.map(renderCard).join('') : emptyMsg('予定なし')}</div>
+    </div>`;
+  });
+  return html || emptyMsg('今月のタスクがありません');
+}
+
+// ── All ──
+function renderAll() {
+  if (!todos.length) return emptyMsg('タスクがまだありません');
+  const tags = [...new Set(todos.map(t=>t.tag||'').filter(Boolean))];
+  const noTag = todos.filter(t=>!t.tag);
+  let html = '';
+  tags.forEach(tag=>{
+    const items = todos.filter(t=>t.tag===tag);
+    html += sectionHead(tag, items.length);
+    html += `<div class="todo-list">${items.map(renderCard).join('')}</div>`;
+  });
+  if(noTag.length){
+    html += sectionHead('カテゴリなし', noTag.length);
+    html += `<div class="todo-list">${noTag.map(renderCard).join('')}</div>`;
+  }
+  html += addFab(today());
+  return html;
+}
+
+// ── Card ──
+function renderCard(t) {
+  const meta = [];
+  if (t.repeat!=='none') meta.push(`<span class="repeat-badge">↻ ${repeatLabel(t.repeat)}</span>`);
+  if (view!=='today' && t.date) meta.push(`<span class="todo-date-label">${fmtDate(t.date)}</span>`);
+  if (t.tag) meta.push(`<span class="todo-tag">${esc(t.tag)}</span>`);
+  return `
+  <div class="todo-item${t.done?' done':''}" id="todo-${t.id}">
+    <div class="todo-check-wrap">
+      <button class="todo-check" onclick="toggleDone(${t.id})" aria-label="完了にする">
+        ${t.done ? '✓' : ''}
+      </button>
+    </div>
+    <div class="todo-body">
+      <div class="todo-text">${esc(t.text)}</div>
+      ${meta.length ? `<div class="todo-meta">${meta.join('')}</div>` : ''}
+    </div>
+    <div class="todo-actions">
+      <button class="act-btn" onclick="openEditModal(${t.id})" aria-label="編集">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+        </svg>
+      </button>
+      <button class="act-btn" onclick="deleteTodo(${t.id})" aria-label="削除">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        </svg>
+      </button>
+    </div>
+  </div>`;
+}
+
+function sectionHead(label, count) {
+  return `<div class="section-head">
+    <span class="section-label">${esc(label)}</span>
+    <span class="section-count">${count}</span>
+  </div>`;
+}
+
+function emptyMsg(msg) {
+  return `<div class="empty">${msg}</div>`;
+}
+
+function addFab(date) {
+  return `<button class="add-fab" onclick="openAddModal('${date}')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    タスクを追加
+  </button>`;
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ── CRUD ──
+function toggleDone(id) {
+  const t = todos.find(x=>x.id===id);
+  if (!t) return;
+  t.done = !t.done;
+  save(); renderView();
+}
+
+function deleteTodo(id) {
+  if (!confirm('このタスクを削除しますか？')) return;
+  todos = todos.filter(x=>x.id!==id);
+  save(); renderView(); renderTagDatalist();
+  showToast('削除しました');
+}
+
+// ── Modal ──
+function openAddModal(date) {
+  editId = null;
+  document.getElementById('modal-title').textContent = '新しいTodo';
+  document.getElementById('f-text').value   = '';
+  document.getElementById('f-date').value   = date || today();
+  document.getElementById('f-tag').value    = '';
+  document.getElementById('f-repeat').value = 'none';
+  document.getElementById('todo-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('f-text').focus(), 50);
+}
+
+function openEditModal(id) {
+  const t = todos.find(x=>x.id===id);
+  if (!t) return;
+  editId = id;
+  document.getElementById('modal-title').textContent = 'Todoを編集';
+  document.getElementById('f-text').value   = t.text;
+  document.getElementById('f-date').value   = t.date;
+  document.getElementById('f-tag').value    = t.tag||'';
+  document.getElementById('f-repeat').value = t.repeat||'none';
+  document.getElementById('todo-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('f-text').focus(), 50);
+}
+
+function closeModal() {
+  document.getElementById('todo-modal').classList.remove('open');
+}
+
+function closeModalOnBg(e) {
+  if (e.target === document.getElementById('todo-modal')) closeModal();
+}
+
+function saveModal() {
+  const text   = document.getElementById('f-text').value.trim();
+  const date   = document.getElementById('f-date').value;
+  const tag    = document.getElementById('f-tag').value.trim();
+  const repeat = document.getElementById('f-repeat').value;
+  if (!text) { showToast('タスク名を入力してください'); return; }
+  if (!date) { showToast('日付を選んでください'); return; }
+
+  if (editId) {
+    const t = todos.find(x=>x.id===editId);
+    if (t) { t.text=text; t.date=date; t.tag=tag; t.repeat=repeat; }
+  } else {
+    todos.push({ id: nextId(), text, date, tag, repeat, done: false });
+  }
+  save(); renderView(); renderTagDatalist(); closeModal();
+  showToast(editId ? '更新しました' : 'タスクを追加しました');
+}
+
+function renderTagDatalist() {
+  const tags = [...new Set(todos.map(t=>t.tag||'').filter(Boolean))];
+  document.getElementById('tag-list').innerHTML = tags.map(t=>`<option value="${esc(t)}">`).join('');
+}
+
+// ── Background ──
+function openBgPanel() {
+  document.getElementById('bg-panel').classList.add('open');
+  document.getElementById('clear-bg-btn').style.display = bgData ? '' : 'none';
+}
+
+function closeBgPanel() {
+  document.getElementById('bg-panel').classList.remove('open');
+}
+
+function closeBgOnBg(e) {
+  if (e.target===document.getElementById('bg-panel')) closeBgPanel();
+}
+
+function chooseBg() {
+  document.getElementById('bg-file-input').click();
+  closeBgPanel();
+}
+
+function applyBgFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      localStorage.setItem(BG_KEY, ev.target.result);
+      bgData = ev.target.result;
+      applyBg();
+      showToast('背景を設定しました');
+    } catch(err) {
+      showToast('画像が大きすぎます。別の写真をお試しください');
+    }
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+function applyBg() {
+  const layer = document.getElementById('bg-layer');
+  if (bgData) {
+    layer.style.backgroundImage = `url(${bgData})`;
+    document.body.classList.add('has-bg');
+  } else {
+    layer.style.backgroundImage = '';
+    document.body.classList.remove('has-bg');
+  }
+}
+
+function clearBg() {
+  try { localStorage.removeItem(BG_KEY); } catch(e){}
+  bgData = null;
+  applyBg();
+  closeBgPanel();
+  showToast('背景を削除しました');
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2300);
+}
+
+// Keyboard: Escape closes modals
+document.addEventListener('keydown', e=>{
+  if (e.key==='Escape'){
+    closeModal();
+    closeBgPanel();
+  }
+});
+
+load();
+</script>
+</body>
+</html>
